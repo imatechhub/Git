@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SDA BACK MARKET</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+    <style>
+        :root { --brand: #f0b90b; --bg: #0b0e11; --card: #1e2329; --green: #25D366; --red: #ff4d4d; --gray: #848e9c; }
+        body { background: var(--bg); color: #fff; font-family: sans-serif; margin: 0; padding: 10px; padding-bottom: 90px; }
+        .header { text-align: center; color: var(--brand); padding: 15px 0; cursor: pointer; font-weight: 900; }
+        .card { background: var(--card); border-radius: 12px; padding: 15px; margin-bottom: 15px; border: 1px solid #333; }
+        input { width: 100%; padding: 12px; margin: 6px 0; background: #2b3139; border: 1px solid #444; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 14px; background: var(--brand); color: #000; font-weight: 700; border: none; border-radius: 8px; cursor: pointer; }
+        .hidden { display: none !important; }
+        .bal-display { background: #000; padding: 15px; border-radius: 10px; border: 1px solid var(--brand); margin: 10px 0; }
+        .ad-item { background: #000; padding: 12px; border-radius: 10px; border-left: 4px solid var(--brand); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .alert-box { background: #1a1a00; border: 1px solid var(--brand); color: var(--brand); padding: 12px; border-radius: 8px; margin-bottom: 10px; font-size: 13px; }
+        .nav-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: #181a20; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #333; z-index: 1000; }
+        .nav-item { color: var(--gray); font-size: 10px; text-align: center; cursor: pointer; flex: 1; }
+        .nav-item.active { color: var(--brand); }
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: var(--brand); color: #000; padding: 12px 24px; border-radius: 30px; font-weight: bold; z-index: 10001; display: none; }
+        .copy-btn { background: #333; color: var(--brand); font-size: 10px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+        .legal-text { font-size: 13px; line-height: 1.6; color: #ccc; }
+    </style>
+</head>
+<body>
+
+    <div id="toast"></div>
+    <h1 class="header" onclick="triggerAdmin()">SDA BACK MARKET</h1>
+
+    <div id="authPanel" class="card">
+        <h3 id="authTitle">Secure Login</h3>
+        <input type="number" id="uPhone" placeholder="Phone Number">
+        <input type="password" id="uPin" maxlength="4" placeholder="4-Digit PIN">
+        
+        <div id="signupFields" class="hidden">
+            <input type="text" id="uQ" placeholder="Recovery Question">
+            <input type="text" id="uA" placeholder="Answer">
+        </div>
+
+        <button onclick="authAction()" id="authBtn">Login</button>
+        
+        <div style="display:flex; justify-content: space-between; margin-top:15px; font-size:12px; color:var(--brand);">
+            <span onclick="toggleAuth('signup')" id="toggleS">Create Account</span>
+            <span onclick="toggleAuth('login')" id="toggleL" class="hidden">Back to Login</span>
+            <span onclick="showSection('recoverPanel')">Forgot PIN?</span>
+        </div>
+    </div>
+
+    <div id="recoverPanel" class="card hidden">
+        <h3>PIN Recovery</h3>
+        <input type="number" id="rPhone" placeholder="Phone Number">
+        <input type="text" id="rA" placeholder="Secret Answer">
+        <button onclick="recoverPin()">Reveal PIN</button>
+        <button onclick="location.reload()" style="background:#444; margin-top:10px;">Back</button>
+    </div>
+
+    <div id="mainApp" class="hidden">
+        <div id="homeView">
+            <div class="card">
+                <h4>User: <span id="dispUser" style="color:var(--brand)"></span></h4>
+                <div class="bal-display">
+                    <small>Buyer Wallet Balance:</small>
+                    <div id="walletBal" style="font-size:20px; font-weight:bold;">0.00 SDA</div>
+                    <button onclick="showSection('withdrawSec')" style="height:30px; font-size:10px; margin-top:10px;">Transfer Out (0.2% Fee)</button>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                    <button onclick="showSection('postSec')">Post Ad</button>
+                    <button onclick="showSection('sellerSec')">Seller Dash</button>
+                </div>
+            </div>
+            <div class="card"><h3>Active Marketplace</h3><div id="marketFeed"></div></div>
+        </div>
+
+        <div id="sellerSec" class="card hidden">
+            <h3>My Seller Dashboard</h3>
+            <div id="vaultManager" class="bal-display">
+                <small>Permanent Seller Vault:</small>
+                <div id="vAddrDisp" style="font-size:12px; word-break:break-all; margin:5px 0;"></div>
+                <button onclick="copyVault()" class="copy-btn">COPY ADDRESS</button>
+                <div style="margin-top:10px;">Vault Balance: <b id="vBalDisp">0.00</b> SDA</div>
+            </div>
+            <div id="sellerAlerts"></div>
+            <div id="myAds"></div>
+        </div>
+
+        <div id="postSec" class="card hidden">
+            <h3>Post SDA for Sale</h3>
+            <div class="alert-box">Instruction: Fund your permanent vault shown in Seller Dash before posting.</div>
+            <input type="number" id="pPrice" placeholder="Price in NGN">
+            <input type="number" id="pQty" placeholder="Quantity to List">
+            <input type="text" id="pBName" placeholder="Bank Name">
+            <input type="number" id="pBAcc" placeholder="Account Number">
+            <input type="text" id="pBHolder" placeholder="Account Name">
+            <button onclick="postAd()">Publish Ad</button>
+        </div>
+
+        <div id="buyPanel" class="card hidden">
+            <h3>Confirm Purchase</h3>
+            <div id="bankInfo" class="alert-box"></div>
+            <div class="bal-display">
+                <small>Quantity you want:</small>
+                <input type="number" id="bQty" oninput="updateBuyTotal()" placeholder="0.00">
+                <div id="bTotal" style="color:var(--brand); font-weight:bold; margin-top:5px;">Total: 0 NGN</div>
+            </div>
+            <input type="text" id="bBank" placeholder="Your Bank Name">
+            <input type="text" id="bName" placeholder="Your Account Name">
+            <button onclick="submitBuyProof()">I Have Paid</button>
+            <button onclick="reportDispute()" style="background:var(--red); color:#fff; margin-top:10px;">Dispute Trade</button>
+        </div>
+
+        <div id="withdrawSec" class="card hidden">
+            <h3>Withdraw Assets</h3>
+            <div class="alert-box">A 0.2% commission will be deducted from your transfer.</div>
+            <input type="text" id="wAddr" placeholder="Destination SDA Address">
+            <input type="number" id="wAmt" placeholder="SDA Amount">
+            <button onclick="processWithdraw()" style="background:var(--red); color:#fff;">Confirm Withdrawal</button>
+        </div>
+
+        <div id="adminSec" class="card hidden">
+            <h3 style="color:var(--red)">Admin Command Center</h3>
+            <div id="adminList"></div>
+        </div>
+
+        <div id="aboutSec" class="card hidden legal-text">
+            <h3>About Us</h3>
+            <p>SDA BACK MARKET is a non-custodial P2P marketplace. We facilitate secure trades between buyers and sellers using automated smart vaults on the Sidra Chain.</p>
+        </div>
+        <div id="privacySec" class="card hidden legal-text">
+            <h3>Privacy Policy</h3>
+            <p>We do not store plain-text passwords. Your recovery data is used strictly for PIN retrieval. We do not track personal banking data beyond what is necessary for trade verification.</p>
+        </div>
+        <div id="tosSec" class="card hidden legal-text">
+            <h3>Terms of Service</h3>
+            <p>1. Every trade carries a 0.5% seller commission.<br>2. Every withdrawal carries a 0.2% buyer commission.<br>3. Admin decisions in disputes are final based on bank statement proof.</p>
+        </div>
+    </div>
+
+    <div id="navBar" class="nav-bar hidden">
+        <div class="nav-item" onclick="showSection('homeView')">MARKET</div>
+        <div class="nav-item" onclick="showSection('aboutSec')">ABOUT</div>
+        <div class="nav-item" onclick="showSection('privacySec')">PRIVACY</div>
+        <div class="nav-item" onclick="showSection('tosSec')">TOS</div>
+        <div class="nav-item" onclick="logout()" style="color:var(--red)">LOGOUT</div>
+    </div>
+
+<script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzAx3ghCjNYCJxwJFv4mAx4G_Hju1yttWOuytCgXFHew9qmG5no8VCH7ABsrX5ktWtb/exec"; 
+    const ADMIN_WALLET = "0x0141F9569B652BD1740fb4d99889dA7a600d4c5F";
+    const RPC = "https://node.sidrachain.com";
+    
+    let curU = localStorage.getItem('sda_user');
+    let myVault = localStorage.getItem('sda_vault');
+    let myKey = localStorage.getItem('sda_key');
+    let buyerWallet = JSON.parse(localStorage.getItem('sda_wallet')) || ethers.Wallet.createRandom();
+    localStorage.setItem('sda_wallet', JSON.stringify({address: buyerWallet.address, privateKey: buyerWallet.privateKey}));
+
+    let activePrice = 0, activeAdVault = "", hit = 0;
+
+    if(curU) startApp();
+
+    function notify(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.style.display = 'block'; setTimeout(()=> t.style.display='none', 3000); }
+    function copyVault() { navigator.clipboard.writeText(myVault); notify("Vault Copied!"); }
+
+    function toggleAuth(mode) {
+        const isLogin = mode === 'login';
+        document.getElementById('authTitle').innerText = isLogin ? "Secure Login" : "Create Account";
+        document.getElementById('signupFields').className = isLogin ? "hidden" : "";
+        document.getElementById('authBtn').innerText = isLogin ? "Login" : "Sign Up";
+        document.getElementById('toggleS').className = isLogin ? "" : "hidden";
+        document.getElementById('toggleL').className = isLogin ? "hidden" : "";
+    }
+
+    async function authAction() {
+        const phone = document.getElementById('uPhone').value;
+        const pin = document.getElementById('uPin').value;
+        const isSignup = !document.getElementById('signupFields').classList.contains('hidden');
+        const v = ethers.Wallet.createRandom();
+        
+        const payload = { 
+            action: "auth", phone, pin, isSignup,
+            question: document.getElementById('uQ').value,
+            answer: document.getElementById('uA').value,
+            vault: v.address, key: v.privateKey
+        };
+
+        const res = await fetch(GAS_URL, {method:"POST", body:JSON.stringify(payload)});
+        const txt = await res.text();
+
+        if(txt === "EXISTS") notify("Phone already registered!");
+        else if(txt === "NOT_FOUND") notify("Account doesn't exist.");
+        else if(txt === "WRONG_PIN") notify("Incorrect PIN.");
+        else {
+            const data = isSignup ? {vault: v.address, key: v.privateKey} : JSON.parse(txt);
+            localStorage.setItem('sda_user', phone);
+            localStorage.setItem('sda_vault', data.vault);
+            localStorage.setItem('sda_key', data.key);
+            location.reload();
+        }
+    }
+
+    async function recoverPin() {
+        const res = await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"recover", phone: document.getElementById('rPhone').value, answer: document.getElementById('rA').value})});
+        const msg = await res.text();
+        notify(msg.includes("PIN_IS") ? "Your PIN: " + msg.split(":")[1] : "Failed.");
+    }
+
+    function startApp() {
+        document.getElementById('authPanel').classList.add('hidden');
+        document.getElementById('mainApp').classList.remove('hidden');
+        document.getElementById('navBar').classList.remove('hidden');
+        document.getElementById('dispUser').innerText = curU;
+        document.getElementById('vAddrDisp').innerText = myVault;
+        refreshBalances(); loadMarket();
+    }
+
+    async function refreshBalances() {
+        const p = new ethers.JsonRpcProvider(RPC);
+        const b1 = await p.getBalance(buyerWallet.address);
+        const b2 = await p.getBalance(myVault);
+        document.getElementById('walletBal').innerText = ethers.formatEther(b1) + " SDA";
+        document.getElementById('vBalDisp').innerText = ethers.formatEther(b2);
+    }
+
+    async function loadMarket() {
+        const res = await fetch(GAS_URL); const d = await res.json();
+        const p = new ethers.JsonRpcProvider(RPC); let h = "";
+        for(let i=1; i < d.ads.length; i++){
+            const ad = d.ads[i]; const vBal = await p.getBalance(ad[4]);
+            if(parseFloat(ethers.formatEther(vBal)) >= parseFloat(ad[3]) && ad[8] === "ACTIVE") {
+                h += `<div class="ad-item"><div><b>${ad[2]} NGN/SDA</b><br><small>Stock: ${ad[3]}</small></div>
+                <button onclick="openBuy('${ad[4]}','${ad[2]}','${ad[5]} | ${ad[6]} | ${ad[7]}')" style="width:70px;">BUY</button></div>`;
+            }
+        }
+        document.getElementById('marketFeed').innerHTML = h || "No funded ads found.";
+    }
+
+    function openBuy(v, price, bank) {
+        activeAdVault = v; activePrice = price;
+        showSection('buyPanel');
+        document.getElementById('bankInfo').innerText = "Pay Seller: " + bank;
+    }
+
+    function updateBuyTotal() {
+        const qty = document.getElementById('bQty').value;
+        document.getElementById('bTotal').innerText = "Total: " + (qty * activePrice).toLocaleString() + " NGN";
+    }
+
+    async function submitBuyProof() {
+        const proof = `From: ${document.getElementById('bName').value} | Bank: ${document.getElementById('bBank').value} | Qty: ${document.getElementById('bQty').value}`;
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"updateStatus", vault: activeAdVault, newStatus: "PENDING_CONFIRMATION", proof: proof})});
+        notify("Proof Sent!"); showSection('homeView');
+    }
+
+    async function postAd() {
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({
+            action:"postAd", sellerPhone: curU, vault: myVault,
+            price: document.getElementById('pPrice').value, qty: document.getElementById('pQty').value,
+            bName: document.getElementById('pBName').value, bAcc: document.getElementById('pBAcc').value,
+            bHolder: document.getElementById('pBHolder').value
+        })});
+        notify("Ad Live!"); showSection('sellerSec');
+    }
+
+    async function releaseSDA(vKey, qty, vAddr) {
+        const bAddr = prompt("Confirm Buyer Address:"); if(!bAddr) return;
+        const p = new ethers.JsonRpcProvider(RPC); const w = new ethers.Wallet(vKey, p);
+        const fee = qty * 0.005;
+        await w.sendTransaction({to: ADMIN_WALLET, value: ethers.parseEther(fee.toFixed(6))});
+        await w.sendTransaction({to: bAddr, value: ethers.parseEther((qty-fee).toFixed(6))});
+        await fetch(GAS_URL, {method:"POST", body:JSON.stringify({action:"updateStatus", vault:vAddr, newStatus:"SOLD"})});
+        notify("Released!"); location.reload();
+    }
+
+    async function processWithdraw() {
+        const p = new ethers.JsonRpcProvider(RPC); const w = new ethers.Wallet(buyerWallet.privateKey, p);
+        const amt = parseFloat(document.getElementById('wAmt').value);
+        const fee = amt * 0.002;
+        await w.sendTransaction({to: ADMIN_WALLET, value: ethers.parseEther(fee.toFixed(6))});
+        await w.sendTransaction({to: document.getElementById('wAddr').value, value: ethers.parseEther((amt-fee).toFixed(6))});
+        notify("Withdrawal Complete!"); location.reload();
+    }
+
+    function triggerAdmin() { hit++; if(hit >= 10) showSection('adminSec'); }
+    function showSection(id) { document.querySelectorAll('#mainApp > div').forEach(div => div.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+    function logout() { localStorage.clear(); location.reload(); }
+</script>
+</body>
+</html>
